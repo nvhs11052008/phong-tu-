@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Phòng Tự Học 3D — Smart Study Hub</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      background: #0f172a;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+  <div id="canvas-container"></div>
+
+  <!-- Top Control Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto shadow-lg">
+      <div class="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-bold text-sm">
+        3D
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold leading-tight text-white">Phòng Tự Học Thông Minh</h1>
+        <p class="text-[11px] text-slate-300" id="stats-summary">Đang tải dữ liệu...</p>
+      </div>
+    </div>
+
+    <!-- Search & Filters -->
+    <div class="glass-panel rounded-2xl p-2 flex flex-wrap items-center gap-2 pointer-events-auto shadow-lg">
+      <div class="flex items-center bg-slate-800/80 border border-slate-700 rounded-xl px-2.5 py-1.5">
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Tìm mã bàn (vd: Quiet_03)..."
+          class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-36 sm:w-44"
+        />
+        <button id="search-btn" class="text-xs font-medium text-sky-400 hover:text-sky-300 pl-2">Tìm</button>
+      </div>
+
+      <button
+        id="filter-outlet-btn"
+        class="px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition flex items-center gap-1.5"
+      >
+        <span>⚡</span>
+        <span>Có ổ cắm</span>
+      </button>
+
+      <button
+        id="filter-free-btn"
+        class="px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition flex items-center gap-1.5"
+      >
+        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+        <span>Còn trống</span>
+      </button>
+
+      <button
+        id="mode-toggle-btn"
+        class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-sm"
+      >
+        🚶 Đi dạo (WASD)
+      </button>
+
+      <button
+        id="avatar-color-btn"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition"
+        title="Đổi màu áo nhân vật"
+      >
+        👕 Áo NV
+      </button>
+
+      <button
+        id="fan-toggle-btn"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-sky-400/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30 transition"
+        title="Bật / Tắt quạt trần"
+      >
+        🌀 Quạt: Bật
+      </button>
+
+      <button
+        id="theme-toggle-btn"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition"
+        title="Đổi chế độ Ngày / Đêm"
+      >
+        ☀️ Ngày
+      </button>
+    </div>
+  </header>
+
+  <!-- Legend -->
+  <div class="fixed bottom-3 left-3 z-20 glass-panel rounded-2xl px-3.5 py-2.5 text-xs flex flex-col gap-1.5 pointer-events-auto shadow-lg max-w-[230px]">
+    <div class="flex items-center gap-2">
+      <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span>
+      <span class="text-slate-200">Trống (có thể đặt)</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span>
+      <span class="text-slate-200">Đã có người ngồi</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span>
+      <span class="text-slate-200">Ổ cắm điện trên bàn</span>
+    </div>
+    <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-700/60" id="hint-text">
+      Kéo chuột để xoay · Cuộn để zoom · Click vào bàn để xem/đổi trạng thái.
+    </p>
+  </div>
+
+  <!-- Seat Inspector Card -->
+  <aside
+    id="seat-card"
+    class="fixed bottom-3 right-3 z-20 glass-panel rounded-2xl p-4 w-72 max-w-[calc(100vw-24px)] shadow-2xl hidden transition-all"
+  >
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <span id="seat-zone-badge" class="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 mb-1">
+          Khu Yên Tĩnh
+        </span>
+        <h2 id="seat-title" class="text-base font-bold text-white">Seat_Quiet_01</h2>
+      </div>
+      <button id="close-card-btn" class="text-slate-400 hover:text-white text-sm px-1.5 py-0.5 rounded-lg hover:bg-slate-700/60">✕</button>
+    </div>
+
+    <div class="mt-3 space-y-2 text-xs text-slate-300">
+      <div class="flex justify-between py-1 border-b border-slate-700/60">
+        <span>Trạng thái:</span>
+        <span id="seat-status-text" class="font-semibold text-emerald-400">Còn trống</span>
+      </div>
+      <div class="flex justify-between py-1 border-b border-slate-700/60">
+        <span>Ổ cắm điện:</span>
+        <span id="seat-outlet-text" class="font-medium text-amber-300">Có (2 cổng)</span>
+      </div>
+      <div class="flex justify-between py-1 border-b border-slate-700/60">
+        <span>Vị trí:</span>
+        <span id="seat-feature-text" class="font-medium text-slate-200">Gần cửa sổ</span>
+      </div>
+    </div>
+
+    <div class="mt-4 flex gap-2">
+      <button
+        id="toggle-status-btn"
+        class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition"
+      >
+        Đặt chỗ này
+      </button>
+      <button
+        id="focus-seat-btn"
+        class="py-2 px-3 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition"
+        title="Bay camera tới bàn"
+      >
+        🎯
+      </button>
+    </div>
+  </aside>
+
+  <!-- Mobile / On-Screen Walk D-Pad (Visible only in Walk Mode) -->
+  <div id="walk-pad" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 hidden sm:hidden glass-panel rounded-2xl p-2 flex items-center gap-2">
+    <button data-dir="left" class="walk-btn w-10 h-10 rounded-xl bg-slate-800 text-white font-bold active:bg-sky-500">◀</button>
+    <div class="flex flex-col gap-1.5">
+      <button data-dir="forward" class="walk-btn w-10 h-10 rounded-xl bg-slate-800 text-white font-bold active:bg-sky-500">▲</button>
+      <button data-dir="backward" class="walk-btn w-10 h-10 rounded-xl bg-slate-800 text-white font-bold active:bg-sky-500">▼</button>
+    </div>
+    <button data-dir="right" class="walk-btn w-10 h-10 rounded-xl bg-slate-800 text-white font-bold active:bg-sky-500">▶</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel px-4 py-2 rounded-xl text-xs font-medium text-white shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    (function () {
+      // --- 1. Dữ liệu BIM giả lập cho các bàn học ---
+      const seatsData = [
+        // Khu Yên Tĩnh (Quiet Zone - dọc cửa sổ trái)
+        { id: 'Seat_Quiet_01', zone: 'Khu Yên Tĩnh', type: 'single', x: -5.2, z: -4.5, hasOutlet: true, feature: 'Gần cửa sổ', status: 'available' },
+        { id: 'Seat_Quiet_02', zone: 'Khu Yên Tĩnh', type: 'single', x: -5.2, z: -2.0, hasOutlet: true, feature: 'Gần cửa sổ', status: 'occupied' },
+        { id: 'Seat_Quiet_03', zone: 'Khu Yên Tĩnh', type: 'single', x: -5.2, z: 0.5, hasOutlet: false, feature: 'Gần cửa sổ', status: 'available' },
+        { id: 'Seat_Quiet_04', zone: 'Khu Yên Tĩnh', type: 'single', x: -5.2, z: 3.0, hasOutlet: true, feature: 'Gần cửa sổ & AC', status: 'available' },
+        { id: 'Seat_Quiet_05', zone: 'Khu Yên Tĩnh', type: 'single', x: -2.5, z: -4.5, hasOutlet: false, feature: 'Giữa phòng', status: 'occupied' },
+        { id: 'Seat_Quiet_06', zone: 'Khu Yên Tĩnh', type: 'single', x: -2.5, z: -2.0, hasOutlet: true, feature: 'Giữa phòng', status: 'available' },
+        { id: 'Seat_Quiet_07', zone: 'Khu Yên Tĩnh', type: 'single', x: -2.5, z: 0.5, hasOutlet: true, feature: 'Giữa phòng', status: 'occupied' },
+        { id: 'Seat_Quiet_08', zone: 'Khu Yên Tĩnh', type: 'single', x: -2.5, z: 3.0, hasOutlet: false, feature: 'Gần AC', status: 'available' },
+
+        // Khu Thảo Luận Nhóm (Group Zone - bên phải)
+        { id: 'Seat_Group_01', zone: 'Khu Nhóm', type: 'group', x: 3.0, z: -3.5, hasOutlet: true, feature: 'Bàn 4 người · Gần bảng', status: 'available' },
+        { id: 'Seat_Group_02', zone: 'Khu Nhóm', type: 'group', x: 3.0, z: 1.5, hasOutlet: true, feature: 'Bàn 4 người · Gần AC', status: 'occupied' },
+        { id: 'Seat_Group_03', zone: 'Khu Nhóm', type: 'group', x: 5.8, z: -3.5, hasOutlet: false, feature: 'Bàn 4 người · Góc yên', status: 'available' },
+        { id: 'Seat_Group_04', zone: 'Khu Nhóm', type: 'group', x: 5.8, z: 1.5, hasOutlet: true, feature: 'Bàn 4 người · Gần cửa', status: 'available' },
+      ];
+
+      const state = {
+        filterOutlet: false,
+        filterFree: false,
+        mode: 'orbit', // 'orbit' | 'walk'
+        isNight: false,
+        fanOn: true,
+        selectedSeatId: null,
+        flyTarget: null,
+      };
+
+      // --- 2. Khởi tạo Three.js Scene, Camera, Renderer ---
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdbeafe);
+      scene.fog = new THREE.Fog(0xdbeafe, 22, 48);
+
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // --- 3. Hệ thống ánh sáng Ngày / Đêm ---
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+      sunLight.position.set(-10, 14, 8);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 35;
+      sunLight.shadow.camera.left = -12;
+      sunLight.shadow.camera.right = 12;
+      sunLight.shadow.camera.top = 12;
+      sunLight.shadow.camera.bottom = -12;
+      scene.add(sunLight);
+
+      const ceilingLights = [];
+      [[-3.5, -2], [3.5, -2], [0, 2.5]].forEach(([lx, lz]) => {
+        const pt = new THREE.PointLight(0xfef3c7, 0.25, 14);
+        pt.position.set(lx, 3.6, lz);
+        scene.add(pt);
+        ceilingLights.push(pt);
+      });
+
+      // --- 4. Dựng kiến trúc phòng tự học (Sàn, Tường, Cửa sổ, Điều hòa, Bảng) ---
+      const roomW = 16;
+      const roomD = 12;
+      const wallH = 3.8;
+
+      // Sàn
+      const floorGeo = new THREE.PlaneGeometry(roomW, roomD);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // Lưới chia khu vực nhẹ trên sàn
+      const gridHelper = new THREE.GridHelper(16, 16, 0x94a3b8, 0xcbd5e1);
+      gridHelper.position.y = 0.005;
+      scene.add(gridHelper);
+
+      // Vạch phân khu Yên Tĩnh / Nhóm
+      const dividerGeo = new THREE.PlaneGeometry(0.12, roomD - 1);
+      const dividerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const divider = new THREE.Mesh(dividerGeo, dividerMat);
+      divider.rotation.x = -Math.PI / 2;
+      divider.position.set(0.2, 0.01, 0);
+      scene.add(divider);
+
+      // Tường bao
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x93c5fd,
+        transparent: true,
+        opacity: 0.35,
+        roughness: 0.1,
+      });
+
+      function addWall(w, h, d, x, y, z, mat = wallMat) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        return mesh;
+      }
+
+      // Tường sau (z = -6)
+      addWall(roomW, wallH, 0.25, 0, wallH / 2, -roomD / 2);
+      // Tường phải (x = +8)
+      addWall(0.25, wallH, roomD, roomW / 2, wallH / 2, 0);
+      // Tường trái có cửa sổ kính lớn (x = -8)
+      addWall(0.25, 1.0, roomD, -roomW / 2, 0.5, 0);
+      addWall(0.25, 0.8, roomD, -roomW / 2, wallH - 0.4, 0);
+      addWall(0.08, 2.0, roomD - 1.2, -roomW / 2, 2.0, 0, glassMat);
+      // Tường trước có khoảng cửa ra vào (z = +6)
+      addWall(11.5, wallH, 0.25, -2.25, wallH / 2, roomD / 2);
+      addWall(2.2, wallH, 0.25, 6.9, wallH / 2, roomD / 2);
+
+      // Bảng trắng trên tường sau
+      const boardMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+      addWall(4.2, 1.5, 0.08, 3.0, 2.0, -roomD / 2 + 0.17, boardMat);
+
+      // --- 4B. Hành lang kết nối Khu A (phía trước z = +6 đến +9.4) ---
+      const corridorFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomW, 3.4),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
+      );
+      corridorFloor.rotation.x = -Math.PI / 2;
+      corridorFloor.position.set(0, 0.002, roomD / 2 + 1.7);
+      corridorFloor.receiveShadow = true;
+      scene.add(corridorFloor);
+
+      // Mái hiên hành lang Khu A & cột kết cấu đặc trưng
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+      [-7.4, -2.5, 2.5, 7.4].forEach((px) => {
+        addWall(0.45, wallH, 0.45, px, wallH / 2, roomD / 2 + 3.1, pillarMat);
+      });
+      // Lan can thấp hành lang Khu A
+      addWall(roomW, 0.9, 0.16, 0, 0.45, roomD / 2 + 3.25, new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 }));
+
+      // Cửa kính mở nối sang hành lang Khu A (khung cửa + biển Khu A)
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+      addWall(0.12, 2.7, 0.3, 3.5, 1.35, roomD / 2, frameMat);
+      addWall(0.12, 2.7, 0.3, 5.8, 1.35, roomD / 2, frameMat);
+      addWall(2.4, 0.15, 0.3, 4.65, 2.7, roomD / 2, frameMat);
+      // Biển hiệu Khu A phía trên cửa ra vào
+      const signMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 });
+      addWall(2.6, 0.45, 0.1, 4.65, 3.15, roomD / 2 + 0.16, signMat);
+
+      // Chậu cây trang trí dọc hành lang Khu A
+      const potMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+     new Array(2.1, 7.0).forEach((cx) => {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.45, 12), potMat);
+        pot.position.set(cx, 0.225, roomD / 2 + 0.65);
+        pot.castShadow = true;
+        scene.add(pot);
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), leafMat);
+        bush.position.set(cx, 0.7, roomD / 2 + 0.65);
+        bush.castShadow = true;
+        scene.add(bush);
+      });
+
+      // --- 4C. Điều hòa (2 máy lạnh chi tiết có khe gió + đèn nguồn) ---
+      const acBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+      const acVentMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
+      const acLedMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 0.9 });
+
+      function addAirConditioner(x, y, z, rotY = 0) {
+        const acGroup = new THREE.Group();
+        acGroup.position.set(x, y, z);
+        acGroup.rotation.y = rotY;
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.42, 0.34), acBodyMat);
+        body.castShadow = true;
+        acGroup.add(body);
+
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.08), acVentMat);
+        vent.position.set(0, -0.16, 0.15);
+        acGroup.add(vent);
+
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.03), acLedMat);
+        led.position.set(0.68, -0.08, 0.175);
+        acGroup.add(led);
+
+        scene.add(acGroup);
+      }
+
+      addAirConditioner(-3.8, 3.25, -roomD / 2 + 0.32, 0);
+      addAirConditioner(3.0, 3.25, roomD / 2 - 0.32, Math.PI);
+
+      // --- 4D. Quạt trần (4 quạt xoay) ---
+      const ceilingFans = [];
+      const fanMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 });
+      const fanBladeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
+
+      function addCeilingFan(x, z) {
+        const fanRoot = new THREE.Group();
+        fanRoot.position.set(x, wallH - 0.1, z);
+
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 10), fanMetalMat);
+        rod.position.y = -0.22;
+        fanRoot.add(rod);
+
+        const rotor = new THREE.Group();
+        rotor.position.y = -0.45;
+
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 16), fanMetalMat);
+        rotor.add(hub);
+
+        for (let i = 0; i < 3; i++) {
+          const bladePivot = new THREE.Group();
+          bladePivot.rotation.y = (i * Math.PI * 2) / 3;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.18), fanBladeMat);
+          blade.position.x = 0.55;
+          blade.rotation.x = 0.12;
+          blade.castShadow = true;
+          bladePivot.add(blade);
+          rotor.add(bladePivot);
+        }
+
+        fanRoot.add(rotor);
+        scene.add(fanRoot);
+        ceilingFans.push(rotor);
+      }
+
+      addCeilingFan(-3.8, -2.5);
+addCeilingFan(-3.8, 2.2);
+addCeilingFan(4.2, -2.5);
+addCeilingFan(4.2, 2.2);
+
+      // --- 5. Dựng từng bàn học (Seat_*) ---
+      const seatObjects = {}; // id -> { group, topMesh, outletMesh, data }
+      const clickableMeshes = [];
+
+      function createSeatMesh(seat) {
+        const group = new THREE.Group();
+        group.position.set(seat.x, 0, seat.z);
+
+        const isGroup = seat.type === 'group';
+        const deskW = isGroup ? 2.0 : 1.3;
+        const deskD = isGroup ? 1.3 : 0.75;
+        const deskH = 0.75;
+
+        // Mặt bàn (đổi màu theo trạng thái)
+        const topGeo = new THREE.BoxGeometry(deskW, 0.08, deskD);
+        const topMat = new THREE.MeshStandardMaterial({
+          color: seat.status === 'available' ? 0x10b981 : 0xef4444,
+          roughness: 0.45,
+          transparent: true,
+          opacity: 1,
+        });
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.y = deskH;
+        topMesh.castShadow = true;
+        topMesh.receiveShadow = true;
+        topMesh.userData.seatId = seat.id;
+        group.add(topMesh);
+        clickableMeshes.push(topMesh);
+
+        // Chân bàn
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, transparent: true, opacity: 1 });
+        const legGeo = new THREE.BoxGeometry(0.06, deskH, 0.06);
+        const dx = deskW / 2 - 0.08;
+        const dz = deskD / 2 - 0.08;
+        [[-dx, -dz], [dx, -dz], [-dx, dz], [dx, dz]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, legMat);
+          leg.position.set(lx, deskH / 2, lz);
+          leg.castShadow = true;
+          group.add(leg);
+        });
+
+        // Ghế
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7, transparent: true, opacity: 1 });
+        const chairOffsets = isGroup
+          ? [[-0.5, -deskD / 2 - 0.35], [0.5, -deskD / 2 - 0.35], [-0.5, deskD / 2 + 0.35], [0.5, deskD / 2 + 0.35]]
+          : [[0, deskD / 2 + 0.35]];
+
+        chairOffsets.forEach(([cx, cz]) => {
+          const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), chairMat);
+          chairSeat.position.set(cx, 0.44, cz);
+          chairSeat.castShadow = true;
+          group.add(chairSeat);
+        });
+
+        // Ổ cắm điện (khối màu vàng cam trên góc bàn nếu có)
+        let outletMesh = null;
+        if (seat.hasOutlet) {
+          const outletMat = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0x78350f,
+            emissiveIntensity: 0.35,
+            transparent: true,
+            opacity: 1,
+          });
+          outletMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.12), outletMat);
+          outletMesh.position.set(deskW / 2 - 0.2, deskH + 0.07, -deskD / 2 + 0.16);
+          outletMesh.userData.seatId = seat.id;
+          group.add(outletMesh);
+          clickableMeshes.push(outletMesh);
+        }
+
+        scene.add(group);
+        seatObjects[seat.id] = { group, topMesh, outletMesh, legMat, chairMat, data: seat };
+      }
+
+      seatsData.forEach(createSeatMesh);
+
+      // --- 5B. Dựng nhân vật sinh viên 3D (như Map DUT 3D) ---
+      const shirtColors = [0x0284c7, 0xf97316, 0x10b981, 0x1e293b];
+      let shirtColorIdx = 0;
+
+      const studentAvatar = new THREE.Group();
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColors[0], roughness: 0.6 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.7 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.8 });
+      const bagMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+
+      // Thân áo
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.24), shirtMat);
+      torso.position.y = 0.96;
+      torso.castShadow = true;
+      studentAvatar.add(torso);
+
+      // Balo sau lưng
+      const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.14), bagMat);
+      backpack.position.set(0, 0.98, 0.18);
+      backpack.castShadow = true;
+      studentAvatar.add(backpack);
+
+      // Đầu + Tóc + Mắt (hướng mặt về -Z)
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), skinMat);
+      head.position.y = 1.4;
+      head.castShadow = true;
+      studentAvatar.add(head);
+
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), hairMat);
+      hair.position.set(0, 1.54, 0.01);
+      studentAvatar.add(hair);
+
+      const eyeGeo = new THREE.BoxGeometry(0.04, 0.04, 0.02);
+      const eyeL = new THREE.Mesh(eyeGeo, hairMat);
+      eyeL.position.set(-0.06, 1.41, -0.145);
+      const eyeR = new THREE.Mesh(eyeGeo, hairMat);
+      eyeR.position.set(0.06, 1.41, -0.145);
+      studentAvatar.add(eyeL, eyeR);
+
+      // 2 tay có khớp xoay ở vai
+      function makeLimb(w, h, d, mat, yOffset) {
+        const pivot = new THREE.Group();
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.y = yOffset;
+        mesh.castShadow = true;
+        pivot.add(mesh);
+        return pivot;
+      }
+
+      const leftArm = makeLimb(0.13, 0.46, 0.13, shirtMat, -0.2);
+      leftArm.position.set(-0.29, 1.18, 0);
+      const rightArm = makeLimb(0.13, 0.46, 0.13, shirtMat, -0.2);
+      rightArm.position.set(0.29, 1.18, 0);
+
+      // 2 chân có khớp xoay ở hông
+      const leftLeg = makeLimb(0.16, 0.68, 0.16, pantsMat, -0.34);
+      leftLeg.position.set(-0.11, 0.7, 0);
+      const rightLeg = makeLimb(0.16, 0.68, 0.16, pantsMat, -0.34);
+      rightLeg.position.set(0.11, 0.7, 0);
+
+      studentAvatar.add(leftArm, rightArm, leftLeg, rightLeg);
+      studentAvatar.position.set(4.65, 0, 7.6);
+      scene.add(studentAvatar);
+
+      // --- 6. Điều khiển Camera: Orbit (Toàn cảnh) & Walk (WASD) ---
+      const orbit = {
+        target: new THREE.Vector3(0, 0.5, -0.5),
+        theta: 0.55,
+        phi: 0.85,
+        radius: 15.5,
+        isDragging: false,
+        lastX: 0,
+        lastY: 0,
+        moved: false,
+      };
+
+      const walk = {
+        pos: new THREE.Vector3(4.65, 0, 7.6),
+        yaw: 0.0,
+        pitch: 0.28,
+        cycle: 0,
+        keys: {},
+      };
+
+      function updateOrbitCamera() {
+        const sinPhi = Math.sin(orbit.phi);
+        camera.position.set(
+          orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+          orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+          orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.target);
+      }
+
+      function updateWalkCamera() {
+        const dist = 3.2;
+        const camX = walk.pos.x + Math.sin(walk.yaw) * Math.cos(walk.pitch) * dist;
+        const camY = 1.55 + Math.sin(walk.pitch) * dist;
+        const camZ = walk.pos.z + Math.cos(walk.yaw) * Math.cos(walk.pitch) * dist;
+        camera.position.set(camX, Math.max(0.8, camY), camZ);
+        camera.lookAt(walk.pos.x, 1.25, walk.pos.z);
+      }
+
+      updateOrbitCamera();
+
+      // Mouse / Touch Events cho xoay & click chọn bàn
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        orbit.isDragging = true;
+        orbit.moved = false;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!orbit.isDragging) return;
+        const dx = e.clientX - orbit.lastX;
+        const dy = e.clientY - orbit.lastY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) orbit.moved = true;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+
+        if (state.mode === 'orbit') {
+          state.flyTarget = null;
+          orbit.theta -= dx * 0.007;
+          orbit.phi = Math.max(0.25, Math.min(1.42, orbit.phi - dy * 0.007));
+        } else {
+          walk.yaw -= dx * 0.005;
+          walk.pitch = Math.max(-0.15, Math.min(0.85, walk.pitch + dy * 0.005));
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!orbit.isDragging) return;
+        orbit.isDragging = false;
+        if (!orbit.moved) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+      });
+
+      renderer.domElement.addEventListener('wheel', (e) => {
+        if (state.mode !== 'orbit') return;
+        e.preventDefault();
+        state.flyTarget = null;
+        orbit.radius = Math.max(4.5, Math.min(26, orbit.radius + e.deltaY * 0.01));
+      }, { passive: false });
+
+      // WASD + Arrow keys
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement === document.getElementById('search-input')) return;
+        walk.keys[e.code] = true;
+      });
+      window.addEventListener('keyup', (e) => {
+        walk.keys[e.code] = false;
+      });
+
+      // Mobile D-pad
+      document.querySelectorAll('.walk-btn').forEach((btn) => {
+        const dir = btn.dataset.dir;
+        const codeMap = { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD' };
+        btn.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          walk.keys[codeMap[dir]] = true;
+        });
+        btn.addEventListener('pointerup', () => { walk.keys[codeMap[dir]] = false; });
+        btn.addEventListener('pointerleave', () => { walk.keys[codeMap[dir]] = false; });
+      });
+
+      // --- 7. Click chọn bàn & Cập nhật giao diện ---
+      function handleCanvasClick(clientX, clientY) {
+        pointer.x = (clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const seatId = hits[0].object.userData.seatId;
+          if (seatId) selectSeat(seatId);
+        }
+      }
+
+      function selectSeat(seatId) {
+        state.selectedSeatId = seatId;
+        const obj = seatObjects[seatId];
+        if (!obj) return;
+        const s = obj.data;
+
+        document.getElementById('seat-card').classList.remove('hidden');
+        document.getElementById('seat-zone-badge').textContent = s.zone;
+        document.getElementById('seat-title').textContent = s.id;
+
+        const statusEl = document.getElementById('seat-status-text');
+        const toggleBtn = document.getElementById('toggle-status-btn');
+        if (s.status === 'available') {
+          statusEl.textContent = 'Còn trống';
+          statusEl.className = 'font-semibold text-emerald-400';
+          toggleBtn.textContent = 'Đặt chỗ này';
+          toggleBtn.className = 'flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition';
+        } else {
+          statusEl.textContent = 'Đã có người';
+          statusEl.className = 'font-semibold text-rose-400';
+          toggleBtn.textContent = 'Trả chỗ (Đánh dấu trống)';
+          toggleBtn.className = 'flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-rose-500 hover:bg-rose-400 text-white transition';
+        }
+
+        document.getElementById('seat-outlet-text').textContent = s.hasOutlet ? 'Có ổ cắm ⚡' : 'Không có ổ cắm';
+        document.getElementById('seat-outlet-text').className = s.hasOutlet ? 'font-medium text-amber-300' : 'font-medium text-slate-400';
+        document.getElementById('seat-feature-text').textContent = s.feature;
+
+        refreshVisuals();
+      }
+
+      function flyToSeat(seatId) {
+        const obj = seatObjects[seatId];
+        if (!obj) return;
+        if (state.mode !== 'orbit') setMode('orbit');
+        state.flyTarget = {
+          target: new THREE.Vector3(obj.data.x, 0.6, obj.data.z),
+          radius: 5.8,
+        };
+      }
+
+      function refreshVisuals() {
+        let freeCount = 0;
+        let outletFreeCount = 0;
+
+        seatsData.forEach((s) => {
+          if (s.status === 'available') {
+            freeCount++;
+            if (s.hasOutlet) outletFreeCount++;
+          }
+
+          const obj = seatObjects[s.id];
+          const matchesOutlet = !state.filterOutlet || s.hasOutlet;
+          const matchesFree = !state.filterFree || s.status === 'available';
+          const visibleMatch = matchesOutlet && matchesFree;
+
+          const isSelected = state.selectedSeatId === s.id;
+          const baseColor = s.status === 'available' ? 0x10b981 : 0xef4444;
+
+          obj.topMesh.material.color.setHex(visibleMatch ? baseColor : 0x64748b);
+          obj.topMesh.material.opacity = visibleMatch ? 1.0 : 0.25;
+          obj.topMesh.material.emissive.setHex(isSelected ? 0x38bdf8 : 0x000000);
+          obj.topMesh.material.emissiveIntensity = isSelected ? 0.35 : 0;
+
+          obj.legMat.opacity = visibleMatch ? 1.0 : 0.25;
+          obj.chairMat.opacity = visibleMatch ? 1.0 : 0.25;
+          if (obj.outletMesh) {
+            obj.outletMesh.material.opacity = visibleMatch ? 1.0 : 0.2;
+          }
+        });
+
+        document.getElementById('stats-summary').textContent =
+          `Trống: ${freeCount}/${seatsData.length} bàn · Có ổ cắm trống: ${outletFreeCount}`;
+      }
+
+      // --- 8. Gắn sự kiện nút bấm UI ---
+      document.getElementById('toggle-status-btn').addEventListener('click', () => {
+        if (!state.selectedSeatId) return;
+        const s = seatObjects[state.selectedSeatId].data;
+        s.status = s.status === 'available' ? 'occupied' : 'available';
+        selectSeat(s.id);
+        showToast(s.status === 'occupied' ? `Đã đặt ${s.id}` : `Đã trả chỗ ${s.id}`);
+      });
+
+      document.getElementById('focus-seat-btn').addEventListener('click', () => {
+        if (state.selectedSeatId) flyToSeat(state.selectedSeatId);
+      });
+
+      document.getElementById('close-card-btn').addEventListener('click', () => {
+        state.selectedSeatId = null;
+        document.getElementById('seat-card').classList.add('hidden');
+        refreshVisuals();
+      });
+
+      const outletBtn = document.getElementById('filter-outlet-btn');
+      outletBtn.addEventListener('click', () => {
+        state.filterOutlet = !state.filterOutlet;
+        outletBtn.classList.toggle('bg-amber-500/25', state.filterOutlet);
+        outletBtn.classList.toggle('border-amber-400', state.filterOutlet);
+        refreshVisuals();
+      });
+
+      const freeBtn = document.getElementById('filter-free-btn');
+      freeBtn.addEventListener('click', () => {
+        state.filterFree = !state.filterFree;
+        freeBtn.classList.toggle('bg-emerald-500/25', state.filterFree);
+        freeBtn.classList.toggle('border-emerald-400', state.filterFree);
+        refreshVisuals();
+      });
+
+      function setMode(nextMode) {
+        state.mode = nextMode;
+        const btn = document.getElementById('mode-toggle-btn');
+        const hint = document.getElementById('hint-text');
+        const pad = document.getElementById('walk-pad');
+
+        if (nextMode === 'walk') {
+          state.flyTarget = null;
+          btn.textContent = '🌐 Toàn cảnh 360°';
+          hint.textContent = 'Dùng phím W A S D để đi dạo · Kéo chuột để nhìn xung quanh · Click bàn để chọn.';
+          pad.classList.remove('hidden');
+          pad.classList.add('flex');
+          showToast('Đã bật chế độ đi dạo (WASD)');
+        } else {
+          btn.textContent = '🚶 Đi dạo (WASD)';
+          hint.textContent = 'Kéo chuột để xoay · Cuộn để zoom · Click vào bàn để xem/đổi trạng thái.';
+          pad.classList.add('hidden');
+          pad.classList.remove('flex');
+        }
+      }
+
+      document.getElementById('mode-toggle-btn').addEventListener('click', () => {
+        setMode(state.mode === 'orbit' ? 'walk' : 'orbit');
+      });
+
+      document.getElementById('avatar-color-btn').addEventListener('click', () => {
+        shirtColorIdx = (shirtColorIdx + 1) % shirtColors.length;
+        shirtMat.color.setHex(shirtColors[shirtColorIdx]);
+        showToast('Đã đổi màu áo nhân vật');
+      });
+
+      const fanBtn = document.getElementById('fan-toggle-btn');
+      fanBtn.addEventListener('click', () => {
+        state.fanOn = !state.fanOn;
+        fanBtn.textContent = state.fanOn ? '🌀 Quạt: Bật' : '🌀 Quạt: Tắt';
+        fanBtn.classList.toggle('bg-sky-500/20', state.fanOn);
+        fanBtn.classList.toggle('border-sky-400/50', state.fanOn);
+        showToast(state.fanOn ? 'Đã bật quạt trần' : 'Đã tắt quạt trần');
+      });
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        state.isNight = !state.isNight;
+        const btn = document.getElementById('theme-toggle-btn');
+        if (state.isNight) {
+          scene.background.setHex(0x0f172a);
+          scene.fog.color.setHex(0x0f172a);
+          ambientLight.intensity = 0.25;
+          sunLight.intensity = 0.15;
+          ceilingLights.forEach((l) => { l.intensity = 0.9; });
+          btn.textContent = '🌙 Đêm';
+        } else {
+          scene.background.setHex(0xdbeafe);
+          scene.fog.color.setHex(0xdbeafe);
+          ambientLight.intensity = 0.65;
+          sunLight.intensity = 0.9;
+          ceilingLights.forEach((l) => { l.intensity = 0.25; });
+          btn.textContent = '☀️ Ngày';
+        }
+      });
+
+      function handleSearch() {
+        const q = document.getElementById('search-input').value.trim().toLowerCase();
+        if (!q) return;
+        const match = seatsData.find((s) => s.id.toLowerCase().includes(q));
+        if (match) {
+          selectSeat(match.id);
+          flyToSeat(match.id);
+          showToast(`Đã tìm thấy ${match.id}`);
+        } else {
+          showToast('Không tìm thấy mã bàn phù hợp');
+        }
+      }
+
+      document.getElementById('search-btn').addEventListener('click', handleSearch);
+      document.getElementById('search-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleSearch();
+      });
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2000);
+      }
+
+      // --- 9. Vòng lặp Render & Resize ---
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        if (state.mode === 'orbit') {
+          if (state.flyTarget) {
+            orbit.target.lerp(state.flyTarget.target, 0.08);
+            orbit.radius += (state.flyTarget.radius - orbit.radius) * 0.08;
+            if (orbit.target.distanceTo(state.flyTarget.target) < 0.03) {
+              state.flyTarget = null;
+            }
+          }
+          updateOrbitCamera();
+        } else {
+          const speed = 0.08;
+          const forward = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));
+          const right = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw));
+          const move = new THREE.Vector3();
+
+          if (walk.keys['KeyW'] || walk.keys['ArrowUp']) move.add(forward);
+          if (walk.keys['KeyS'] || walk.keys['ArrowDown']) move.sub(forward);
+          if (walk.keys['KeyD'] || walk.keys['ArrowRight']) move.add(right);
+          if (walk.keys['KeyA'] || walk.keys['ArrowLeft']) move.sub(right);
+
+          if (move.lengthSq() > 0) {
+            move.normalize().multiplyScalar(speed);
+            const nextX = walk.pos.x + move.x;
+            const nextZ = walk.pos.z + move.z;
+            // Giới hạn va chạm tường phòng & cho phép đi qua cửa nối hành lang Khu A (x: 3.6..5.7)
+            const clampedX = Math.max(-7.3, Math.min(7.3, nextX));
+            let clampedZ = Math.max(-5.3, Math.min(8.7, nextZ));
+            const crossingDoorway = (walk.pos.z <= 5.8 && clampedZ > 5.4) || (walk.pos.z > 5.8 && clampedZ <= 6.2);
+            const inDoorGap = clampedX >= 3.6 && clampedX <= 5.7;
+            if (crossingDoorway && !inDoorGap) {
+              clampedZ = walk.pos.z;
+            }
+            walk.pos.x = clampedX;
+            walk.pos.z = clampedZ;
+
+            // Xoay nhân vật theo hướng di chuyển & đánh nhịp tay chân
+            const targetRot = Math.atan2(-move.x, -move.z);
+            studentAvatar.rotation.y = targetRot;
+            walk.cycle += 0.22;
+            const swing = Math.sin(walk.cycle) * 0.55;
+            leftLeg.rotation.x = swing;
+            rightLeg.rotation.x = -swing;
+            leftArm.rotation.x = -swing * 0.8;
+            rightArm.rotation.x = swing * 0.8;
+          } else {
+            leftLeg.rotation.x *= 0.85;
+            rightLeg.rotation.x *= 0.85;
+            leftArm.rotation.x *= 0.85;
+            rightArm.rotation.x *= 0.85;
+          }
+          studentAvatar.position.set(walk.pos.x, 0, walk.pos.z);
+          updateWalkCamera();
+        }
+
+        if (state.fanOn) {
+          ceilingFans.forEach((rotor) => {
+            rotor.rotation.y += 0.14;
+          });
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      refreshVisuals();
+      animate();
+    })();
+  </script>
+</body>
+</html>
