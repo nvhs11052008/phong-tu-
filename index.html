@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Phòng Tự Học 3D — Smart Study Hub</title>
+  <title>Phòng Tự Học 3D — Smart study hub</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -186,6 +186,12 @@
     <button data-dir="right" class="walk-btn w-10 h-10 rounded-xl bg-slate-800 text-white font-bold active:bg-sky-500">▶</button>
   </div>
 
+  <!-- Sit / Stand Prompt -->
+  <div id="sit-prompt" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-20 glass-panel px-4 py-2 rounded-xl text-xs font-medium text-sky-200 shadow-lg hidden pointer-events-auto flex items-center gap-2">
+    <span id="sit-prompt-text">Nhấn E để ngồi vào ghế</span>
+    <button id="sit-action-btn" class="px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 font-semibold hover:bg-sky-400 transition">Ngồi</button>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel px-4 py-2 rounded-xl text-xs font-medium text-white shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
@@ -264,7 +270,6 @@
       const roomD = 12;
       const wallH = 3.8;
 
-      // Sàn
       const floorGeo = new THREE.PlaneGeometry(roomW, roomD);
       const floorMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
       const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -272,12 +277,10 @@
       floor.receiveShadow = true;
       scene.add(floor);
 
-      // Lưới chia khu vực nhẹ trên sàn
       const gridHelper = new THREE.GridHelper(16, 16, 0x94a3b8, 0xcbd5e1);
       gridHelper.position.y = 0.005;
       scene.add(gridHelper);
 
-      // Vạch phân khu Yên Tĩnh / Nhóm
       const dividerGeo = new THREE.PlaneGeometry(0.12, roomD - 1);
       const dividerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
       const divider = new THREE.Mesh(dividerGeo, dividerMat);
@@ -285,7 +288,6 @@
       divider.position.set(0.2, 0.01, 0);
       scene.add(divider);
 
-      // Tường bao
       const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
       const glassMat = new THREE.MeshStandardMaterial({
         color: 0x93c5fd,
@@ -303,23 +305,18 @@
         return mesh;
       }
 
-      // Tường sau (z = -6)
       addWall(roomW, wallH, 0.25, 0, wallH / 2, -roomD / 2);
-      // Tường phải (x = +8)
       addWall(0.25, wallH, roomD, roomW / 2, wallH / 2, 0);
-      // Tường trái có cửa sổ kính lớn (x = -8)
       addWall(0.25, 1.0, roomD, -roomW / 2, 0.5, 0);
       addWall(0.25, 0.8, roomD, -roomW / 2, wallH - 0.4, 0);
       addWall(0.08, 2.0, roomD - 1.2, -roomW / 2, 2.0, 0, glassMat);
-      // Tường trước có khoảng cửa ra vào (z = +6)
       addWall(11.5, wallH, 0.25, -2.25, wallH / 2, roomD / 2);
       addWall(2.2, wallH, 0.25, 6.9, wallH / 2, roomD / 2);
 
-      // Bảng trắng trên tường sau
       const boardMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
       addWall(4.2, 1.5, 0.08, 3.0, 2.0, -roomD / 2 + 0.17, boardMat);
 
-      // --- 4B. Hành lang kết nối Khu A (phía trước z = +6 đến +9.4) ---
+      // --- 4B. Hành lang kết nối Khu A ---
       const corridorFloor = new THREE.Mesh(
         new THREE.PlaneGeometry(roomW, 3.4),
         new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
@@ -329,27 +326,22 @@
       corridorFloor.receiveShadow = true;
       scene.add(corridorFloor);
 
-      // Mái hiên hành lang Khu A & cột kết cấu đặc trưng
       const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
-      [-7.4, -2.5, 2.5, 7.4].forEach((px) => {
+      new Array(-7.4, -2.5, 2.5, 7.4).forEach((px) => {
         addWall(0.45, wallH, 0.45, px, wallH / 2, roomD / 2 + 3.1, pillarMat);
       });
-      // Lan can thấp hành lang Khu A
       addWall(roomW, 0.9, 0.16, 0, 0.45, roomD / 2 + 3.25, new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 }));
 
-      // Cửa kính mở nối sang hành lang Khu A (khung cửa + biển Khu A)
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
       addWall(0.12, 2.7, 0.3, 3.5, 1.35, roomD / 2, frameMat);
       addWall(0.12, 2.7, 0.3, 5.8, 1.35, roomD / 2, frameMat);
       addWall(2.4, 0.15, 0.3, 4.65, 2.7, roomD / 2, frameMat);
-      // Biển hiệu Khu A phía trên cửa ra vào
       const signMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 });
       addWall(2.6, 0.45, 0.1, 4.65, 3.15, roomD / 2 + 0.16, signMat);
 
-      // Chậu cây trang trí dọc hành lang Khu A
       const potMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
       const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
-     new Array(2.1, 7.0).forEach((cx) => {
+      new Array(2.1, 7.0).forEach((cx) => {
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.45, 12), potMat);
         pot.position.set(cx, 0.225, roomD / 2 + 0.65);
         pot.castShadow = true;
@@ -360,7 +352,7 @@
         scene.add(bush);
       });
 
-      // --- 4C. Điều hòa (2 máy lạnh chi tiết có khe gió + đèn nguồn) ---
+      // --- 4C. Điều hòa ---
       const acBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
       const acVentMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
       const acLedMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 0.9 });
@@ -388,7 +380,7 @@
       addAirConditioner(-3.8, 3.25, -roomD / 2 + 0.32, 0);
       addAirConditioner(3.0, 3.25, roomD / 2 - 0.32, Math.PI);
 
-      // --- 4D. Quạt trần (4 quạt xoay) ---
+      // --- 4D. Quạt trần ---
       const ceilingFans = [];
       const fanMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 });
       const fanBladeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
@@ -424,13 +416,115 @@
       }
 
       addCeilingFan(-3.8, -2.5);
-addCeilingFan(-3.8, 2.2);
-addCeilingFan(4.2, -2.5);
-addCeilingFan(4.2, 2.2);
+      addCeilingFan(-3.8, 2.2);
+      addCeilingFan(4.2, -2.5);
+      addCeilingFan(4.2, 2.2);
+
+      // --- 4E. Kệ sách (3 kệ chung 1 cụm) & Bình nước nóng lạnh ---
+      const shelfWoodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 });
+      const bookColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6);
+
+      function addBookshelf(x, z, rotY = 0) {
+        const shelf = new THREE.Group();
+        shelf.position.set(x, 0, z);
+        shelf.rotation.y = rotY;
+
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.0, 0.05), shelfWoodMat);
+        back.position.set(0, 1.0, -0.18);
+        back.castShadow = true;
+        shelf.add(back);
+
+        new Array(-0.77, 0.77).forEach((sx) => {
+          const side = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.4), shelfWoodMat);
+          side.position.set(sx, 1.0, 0);
+          side.castShadow = true;
+          shelf.add(side);
+        });
+
+        new Array(0.08, 0.54, 1.0, 1.46, 1.96).forEach((py, idx) => {
+          const plank = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.05, 0.4), shelfWoodMat);
+          plank.position.set(0, py, 0);
+          plank.castShadow = true;
+          shelf.add(plank);
+
+          if (idx < 4) {
+            for (let b = 0; b < 6; b++) {
+              const bh = 0.24 + ((b + idx) % 3) * 0.04;
+              const bookMat = new THREE.MeshStandardMaterial({
+                color: bookColors[(b + idx) % bookColors.length],
+                roughness: 0.6,
+              });
+              const book = new THREE.Mesh(new THREE.BoxGeometry(0.11, bh, 0.24), bookMat);
+              book.position.set(-0.56 + b * 0.21, py + 0.025 + bh / 2, 0.02);
+              book.castShadow = true;
+              shelf.add(book);
+            }
+          }
+        });
+
+        scene.add(shelf);
+      }
+
+      addBookshelf(-6.0, 5.55, Math.PI);
+      addBookshelf(-4.35, 5.55, Math.PI);
+      addBookshelf(-2.7, 5.55, Math.PI);
+
+      function addWaterDispenser(x, z, rotY = 0) {
+        const wd = new THREE.Group();
+        wd.position.set(x, 0, z);
+        wd.rotation.y = rotY;
+
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(0.4, 1.05, 0.4),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+        );
+        body.position.y = 0.525;
+        body.castShadow = true;
+        wd.add(body);
+
+        const tray = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.04, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+        );
+        tray.position.set(0, 0.68, 0.22);
+        wd.add(tray);
+
+        const hotTap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.05, 0.06, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0xef4444 })
+        );
+        hotTap.position.set(-0.08, 0.86, 0.22);
+        wd.add(hotTap);
+
+        const coldTap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.05, 0.06, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
+        );
+        coldTap.position.set(0.08, 0.86, 0.22);
+        wd.add(coldTap);
+
+        const jug = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.16, 0.46, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.72,
+            roughness: 0.15,
+          })
+        );
+        jug.position.y = 1.28;
+        jug.castShadow = true;
+        wd.add(jug);
+
+        scene.add(wd);
+      }
+
+      addWaterDispenser(0.2, 5.45, Math.PI);
 
       // --- 5. Dựng từng bàn học (Seat_*) ---
-      const seatObjects = {}; // id -> { group, topMesh, outletMesh, data }
+      const seatObjects = {};
       const clickableMeshes = [];
+      const chairsList = [];
 
       function createSeatMesh(seat) {
         const group = new THREE.Group();
@@ -441,7 +535,6 @@ addCeilingFan(4.2, 2.2);
         const deskD = isGroup ? 1.3 : 0.75;
         const deskH = 0.75;
 
-        // Mặt bàn (đổi màu theo trạng thái)
         const topGeo = new THREE.BoxGeometry(deskW, 0.08, deskD);
         const topMat = new THREE.MeshStandardMaterial({
           color: seat.status === 'available' ? 0x10b981 : 0xef4444,
@@ -457,7 +550,6 @@ addCeilingFan(4.2, 2.2);
         group.add(topMesh);
         clickableMeshes.push(topMesh);
 
-        // Chân bàn
         const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, transparent: true, opacity: 1 });
         const legGeo = new THREE.BoxGeometry(0.06, deskH, 0.06);
         const dx = deskW / 2 - 0.08;
@@ -469,7 +561,6 @@ addCeilingFan(4.2, 2.2);
           group.add(leg);
         });
 
-        // Ghế
         const chairMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7, transparent: true, opacity: 1 });
         const chairOffsets = isGroup
           ? [[-0.5, -deskD / 2 - 0.35], [0.5, -deskD / 2 - 0.35], [-0.5, deskD / 2 + 0.35], [0.5, deskD / 2 + 0.35]]
@@ -480,9 +571,13 @@ addCeilingFan(4.2, 2.2);
           chairSeat.position.set(cx, 0.44, cz);
           chairSeat.castShadow = true;
           group.add(chairSeat);
+
+          const worldX = seat.x + cx;
+          const worldZ = seat.z + cz;
+          const faceRotY = cz > 0 ? 0 : Math.PI;
+          chairsList.push({ seatId: seat.id, x: worldX, z: worldZ, rotY: faceRotY });
         });
 
-        // Ổ cắm điện (khối màu vàng cam trên góc bàn nếu có)
         let outletMesh = null;
         if (seat.hasOutlet) {
           const outletMat = new THREE.MeshStandardMaterial({
@@ -505,8 +600,8 @@ addCeilingFan(4.2, 2.2);
 
       seatsData.forEach(createSeatMesh);
 
-      // --- 5B. Dựng nhân vật sinh viên 3D (như Map DUT 3D) ---
-      const shirtColors = [0x0284c7, 0xf97316, 0x10b981, 0x1e293b];
+      // --- 5B. Dựng nhân vật sinh viên 3D ---
+      const shirtColors = new Array(0x0284c7, 0xf97316, 0x10b981, 0x1e293b);
       let shirtColorIdx = 0;
 
       const studentAvatar = new THREE.Group();
@@ -516,19 +611,16 @@ addCeilingFan(4.2, 2.2);
       const hairMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.8 });
       const bagMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
 
-      // Thân áo
       const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.24), shirtMat);
       torso.position.y = 0.96;
       torso.castShadow = true;
       studentAvatar.add(torso);
 
-      // Balo sau lưng
       const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.14), bagMat);
       backpack.position.set(0, 0.98, 0.18);
       backpack.castShadow = true;
       studentAvatar.add(backpack);
 
-      // Đầu + Tóc + Mắt (hướng mặt về -Z)
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), skinMat);
       head.position.y = 1.4;
       head.castShadow = true;
@@ -545,7 +637,6 @@ addCeilingFan(4.2, 2.2);
       eyeR.position.set(0.06, 1.41, -0.145);
       studentAvatar.add(eyeL, eyeR);
 
-      // 2 tay có khớp xoay ở vai
       function makeLimb(w, h, d, mat, yOffset) {
         const pivot = new THREE.Group();
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -560,7 +651,6 @@ addCeilingFan(4.2, 2.2);
       const rightArm = makeLimb(0.13, 0.46, 0.13, shirtMat, -0.2);
       rightArm.position.set(0.29, 1.18, 0);
 
-      // 2 chân có khớp xoay ở hông
       const leftLeg = makeLimb(0.16, 0.68, 0.16, pantsMat, -0.34);
       leftLeg.position.set(-0.11, 0.7, 0);
       const rightLeg = makeLimb(0.16, 0.68, 0.16, pantsMat, -0.34);
@@ -570,7 +660,7 @@ addCeilingFan(4.2, 2.2);
       studentAvatar.position.set(4.65, 0, 7.6);
       scene.add(studentAvatar);
 
-      // --- 6. Điều khiển Camera: Orbit (Toàn cảnh) & Walk (WASD) ---
+      // --- 6. Điều khiển Camera: Orbit (Toàn cảnh) & Walk (WASD + Space + E + Shift trái) ---
       const orbit = {
         target: new THREE.Vector3(0, 0.5, -0.5),
         theta: 0.55,
@@ -584,6 +674,13 @@ addCeilingFan(4.2, 2.2);
 
       const walk = {
         pos: new THREE.Vector3(4.65, 0, 7.6),
+        vel: new THREE.Vector3(),
+        camLook: new THREE.Vector3(4.65, 1.25, 7.6),
+        posY: 0,
+        velY: 0,
+        isGrounded: true,
+        isSitting: false,
+        currentChair: null,
         yaw: 0.0,
         pitch: 0.28,
         cycle: 0,
@@ -600,18 +697,22 @@ addCeilingFan(4.2, 2.2);
         camera.lookAt(orbit.target);
       }
 
-      function updateWalkCamera() {
+      function updateWalkCamera(dt = 0.016) {
         const dist = 3.2;
-        const camX = walk.pos.x + Math.sin(walk.yaw) * Math.cos(walk.pitch) * dist;
-        const camY = 1.55 + Math.sin(walk.pitch) * dist;
-        const camZ = walk.pos.z + Math.cos(walk.yaw) * Math.cos(walk.pitch) * dist;
-        camera.position.set(camX, Math.max(0.8, camY), camZ);
-        camera.lookAt(walk.pos.x, 1.25, walk.pos.z);
+        const baseH = walk.isSitting ? 1.05 : 1.25 + walk.posY;
+        const desiredPos = new THREE.Vector3(
+          walk.pos.x + Math.sin(walk.yaw) * Math.cos(walk.pitch) * dist,
+          Math.max(0.8, baseH + 0.3 + Math.sin(walk.pitch) * dist),
+          walk.pos.z + Math.cos(walk.yaw) * Math.cos(walk.pitch) * dist
+        );
+        const smooth = 1 - Math.exp(-12 * dt);
+        camera.position.lerp(desiredPos, smooth);
+        walk.camLook.lerp(new THREE.Vector3(walk.pos.x, baseH, walk.pos.z), smooth);
+        camera.lookAt(walk.camLook);
       }
 
       updateOrbitCamera();
 
-      // Mouse / Touch Events cho xoay & click chọn bàn
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
 
@@ -655,16 +756,83 @@ addCeilingFan(4.2, 2.2);
         orbit.radius = Math.max(4.5, Math.min(26, orbit.radius + e.deltaY * 0.01));
       }, { passive: false });
 
-      // WASD + Arrow keys
+      function getNearestChair(maxDist = 1.25) {
+        let best = null;
+        let bestD = maxDist;
+        chairsList.forEach((c) => {
+          const d = Math.hypot(walk.pos.x - c.x, walk.pos.z - c.z);
+          if (d < bestD) {
+            bestD = d;
+            best = c;
+          }
+        });
+        return best;
+      }
+
+      function sitOnChair(chair) {
+        if (!chair) return;
+        walk.isSitting = true;
+        walk.currentChair = chair;
+        walk.vel.set(0, 0, 0);
+        walk.pos.x = chair.x;
+        walk.pos.z = chair.z;
+        walk.posY = -0.15;
+        walk.velY = 0;
+        walk.isGrounded = true;
+        studentAvatar.rotation.y = chair.rotY;
+        leftLeg.rotation.x = Math.PI / 2;
+        rightLeg.rotation.x = Math.PI / 2;
+        leftArm.rotation.x = 0.55;
+        rightArm.rotation.x = 0.55;
+        showToast(`Đã ngồi vào ghế (${chair.seatId}) · Ấn Shift trái để đứng dậy`);
+      }
+
+      function standUpFromChair() {
+        if (!walk.isSitting) return;
+        walk.isSitting = false;
+        walk.currentChair = null;
+        walk.posY = 0;
+        leftLeg.rotation.x = 0;
+        rightLeg.rotation.x = 0;
+        leftArm.rotation.x = 0;
+        rightArm.rotation.x = 0;
+        showToast('Đã đứng dậy khỏi ghế');
+      }
+
+      document.getElementById('sit-action-btn').addEventListener('click', () => {
+        if (walk.isSitting) {
+          standUpFromChair();
+        } else {
+          const chair = getNearestChair();
+          if (chair) sitOnChair(chair);
+        }
+      });
+
       window.addEventListener('keydown', (e) => {
         if (document.activeElement === document.getElementById('search-input')) return;
         walk.keys[e.code] = true;
+
+        if (state.mode !== 'walk') return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (!walk.isSitting && walk.isGrounded) {
+            walk.velY = 5.4;
+            walk.isGrounded = false;
+          }
+        } else if (e.code === 'KeyE') {
+          if (!walk.isSitting) {
+            const chair = getNearestChair();
+            if (chair) sitOnChair(chair);
+          }
+        } else if (e.code === 'ShiftLeft') {
+          if (walk.isSitting) standUpFromChair();
+        }
       });
       window.addEventListener('keyup', (e) => {
         walk.keys[e.code] = false;
       });
 
-      // Mobile D-pad
       document.querySelectorAll('.walk-btn').forEach((btn) => {
         const dir = btn.dataset.dir;
         const codeMap = { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD' };
@@ -807,11 +975,13 @@ addCeilingFan(4.2, 2.2);
         if (nextMode === 'walk') {
           state.flyTarget = null;
           btn.textContent = '🌐 Toàn cảnh 360°';
-          hint.textContent = 'Dùng phím W A S D để đi dạo · Kéo chuột để nhìn xung quanh · Click bàn để chọn.';
+          hint.textContent = 'W A S D đi dạo · Space nhảy · E ngồi ghế · Shift trái rời ghế.';
           pad.classList.remove('hidden');
           pad.classList.add('flex');
-          showToast('Đã bật chế độ đi dạo (WASD)');
+          showToast('Đã bật chế độ đi dạo (WASD · Space nhảy · E ngồi)');
         } else {
+          if (walk.isSitting) standUpFromChair();
+          document.getElementById('sit-prompt').classList.add('hidden');
           btn.textContent = '🚶 Đi dạo (WASD)';
           hint.textContent = 'Kéo chuột để xoay · Cuộn để zoom · Click vào bàn để xem/đổi trạng thái.';
           pad.classList.add('hidden');
@@ -892,8 +1062,11 @@ addCeilingFan(4.2, 2.2);
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
 
-      function animate() {
+      let lastTime = performance.now();
+      function animate(now = performance.now()) {
         requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
 
         if (state.mode === 'orbit') {
           if (state.flyTarget) {
@@ -905,53 +1078,105 @@ addCeilingFan(4.2, 2.2);
           }
           updateOrbitCamera();
         } else {
-          const speed = 0.08;
-          const forward = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));
-          const right = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw));
-          const move = new THREE.Vector3();
+          const sitPrompt = document.getElementById('sit-prompt');
+          const sitPromptText = document.getElementById('sit-prompt-text');
+          const sitActionBtn = document.getElementById('sit-action-btn');
 
-          if (walk.keys['KeyW'] || walk.keys['ArrowUp']) move.add(forward);
-          if (walk.keys['KeyS'] || walk.keys['ArrowDown']) move.sub(forward);
-          if (walk.keys['KeyD'] || walk.keys['ArrowRight']) move.add(right);
-          if (walk.keys['KeyA'] || walk.keys['ArrowLeft']) move.sub(right);
-
-          if (move.lengthSq() > 0) {
-            move.normalize().multiplyScalar(speed);
-            const nextX = walk.pos.x + move.x;
-            const nextZ = walk.pos.z + move.z;
-            // Giới hạn va chạm tường phòng & cho phép đi qua cửa nối hành lang Khu A (x: 3.6..5.7)
-            const clampedX = Math.max(-7.3, Math.min(7.3, nextX));
-            let clampedZ = Math.max(-5.3, Math.min(8.7, nextZ));
-            const crossingDoorway = (walk.pos.z <= 5.8 && clampedZ > 5.4) || (walk.pos.z > 5.8 && clampedZ <= 6.2);
-            const inDoorGap = clampedX >= 3.6 && clampedX <= 5.7;
-            if (crossingDoorway && !inDoorGap) {
-              clampedZ = walk.pos.z;
-            }
-            walk.pos.x = clampedX;
-            walk.pos.z = clampedZ;
-
-            // Xoay nhân vật theo hướng di chuyển & đánh nhịp tay chân
-            const targetRot = Math.atan2(-move.x, -move.z);
-            studentAvatar.rotation.y = targetRot;
-            walk.cycle += 0.22;
-            const swing = Math.sin(walk.cycle) * 0.55;
-            leftLeg.rotation.x = swing;
-            rightLeg.rotation.x = -swing;
-            leftArm.rotation.x = -swing * 0.8;
-            rightArm.rotation.x = swing * 0.8;
+          if (walk.isSitting) {
+            sitPrompt.classList.remove('hidden');
+            sitPromptText.textContent = 'Đang ngồi · Nhấn Shift trái để đứng dậy';
+            sitActionBtn.textContent = 'Đứng dậy';
+            studentAvatar.position.set(walk.pos.x, walk.posY, walk.pos.z);
           } else {
-            leftLeg.rotation.x *= 0.85;
-            rightLeg.rotation.x *= 0.85;
-            leftArm.rotation.x *= 0.85;
-            rightArm.rotation.x *= 0.85;
+            const nearChair = getNearestChair();
+            if (nearChair) {
+              sitPrompt.classList.remove('hidden');
+              sitPromptText.textContent = `Gần ghế (${nearChair.seatId}) · Nhấn E để ngồi`;
+              sitActionBtn.textContent = 'Ngồi';
+            } else {
+              sitPrompt.classList.add('hidden');
+            }
+
+            const maxSpeed = 4.6;
+            const forward = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));
+            const right = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw));
+            const inputDir = new THREE.Vector3();
+
+            if (walk.keys['KeyW'] || walk.keys['ArrowUp']) inputDir.add(forward);
+            if (walk.keys['KeyS'] || walk.keys['ArrowDown']) inputDir.sub(forward);
+            if (walk.keys['KeyD'] || walk.keys['ArrowRight']) inputDir.add(right);
+            if (walk.keys['KeyA'] || walk.keys['ArrowLeft']) inputDir.sub(right);
+
+            if (inputDir.lengthSq() > 0) inputDir.normalize();
+
+            const targetVel = inputDir.multiplyScalar(maxSpeed);
+            const accel = 1 - Math.exp(-10 * dt);
+            walk.vel.lerp(targetVel, accel);
+
+            if (!walk.isGrounded || walk.velY > 0) {
+              walk.velY -= 16.5 * dt;
+              walk.posY += walk.velY * dt;
+              if (walk.posY <= 0) {
+                walk.posY = 0;
+                walk.velY = 0;
+                walk.isGrounded = true;
+              }
+            }
+
+            const speedNow = walk.vel.length();
+            if (speedNow > 0.05) {
+              const nextX = walk.pos.x + walk.vel.x * dt;
+              const nextZ = walk.pos.z + walk.vel.z * dt;
+              const clampedX = Math.max(-7.3, Math.min(7.3, nextX));
+              let clampedZ = Math.max(-5.3, Math.min(8.7, nextZ));
+              const crossingDoorway = (walk.pos.z <= 5.8 && clampedZ > 5.4) || (walk.pos.z > 5.8 && clampedZ <= 6.2);
+              const inDoorGap = clampedX >= 3.6 && clampedX <= 5.7;
+              if (crossingDoorway && !inDoorGap) {
+                clampedZ = walk.pos.z;
+              }
+              walk.pos.x = clampedX;
+              walk.pos.z = clampedZ;
+
+              const targetRot = Math.atan2(-walk.vel.x, -walk.vel.z);
+              let diff = targetRot - studentAvatar.rotation.y;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              studentAvatar.rotation.y += diff * (1 - Math.exp(-12 * dt));
+            }
+
+            if (!walk.isGrounded) {
+              leftArm.rotation.x = -0.7;
+              rightArm.rotation.x = -0.7;
+              leftLeg.rotation.x = 0.25;
+              rightLeg.rotation.x = -0.25;
+              studentAvatar.position.y = walk.posY;
+            } else if (speedNow > 0.05) {
+              walk.cycle += speedNow * dt * 2.6;
+              const amp = Math.min(1, speedNow / maxSpeed) * 0.58;
+              const swing = Math.sin(walk.cycle) * amp;
+              leftLeg.rotation.x = swing;
+              rightLeg.rotation.x = -swing;
+              leftArm.rotation.x = -swing * 0.8;
+              rightArm.rotation.x = swing * 0.8;
+              studentAvatar.position.y = Math.abs(Math.sin(walk.cycle)) * 0.035 * (speedNow / maxSpeed);
+            } else {
+              const settle = Math.exp(-10 * dt);
+              leftLeg.rotation.x *= settle;
+              rightLeg.rotation.x *= settle;
+              leftArm.rotation.x *= settle;
+              rightArm.rotation.x *= settle;
+              studentAvatar.position.y = 0;
+            }
+
+            studentAvatar.position.x = walk.pos.x;
+            studentAvatar.position.z = walk.pos.z;
           }
-          studentAvatar.position.set(walk.pos.x, 0, walk.pos.z);
-          updateWalkCamera();
+          updateWalkCamera(dt);
         }
 
         if (state.fanOn) {
           ceilingFans.forEach((rotor) => {
-            rotor.rotation.y += 0.14;
+            rotor.rotation.y += 7.5 * dt;
           });
         }
 
